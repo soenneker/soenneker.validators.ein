@@ -1,6 +1,5 @@
 ﻿using Microsoft.Extensions.Logging;
 using Soenneker.Extensions.Char;
-using Soenneker.Extensions.String;
 using Soenneker.Validators.Ein.Abstract;
 using System;
 
@@ -15,40 +14,21 @@ public sealed class EinValidator : Validator.Validator, IEinValidator
 
     public bool Validate(string? ein)
     {
-        if (ein.IsNullOrWhiteSpace())
+        ReadOnlySpan<char> s = ein;
+        if (s.Length != 9 && (s.Length != 10 || s[2] != '-'))
             return false;
 
-        ReadOnlySpan<char> s = ein;
+        if (!char.IsAsciiDigit(s[0]) || !char.IsAsciiDigit(s[1]) || !IsValidPrefix((s[0] - '0') * 10 + s[1] - '0'))
+            return false;
 
-        if ((uint)s.Length == 9u)
+        // Both forms end with seven digits, including Unicode decimal digits.
+        foreach (char digit in s[^7..])
         {
-            // all digits
-            for (int i = 0; i < 9; i++)
-            {
-                if (!s[i].IsDigitFast())
-                    return false;
-            }
-
-            int prefix = (s[0] - '0') * 10 + (s[1] - '0');
-            return IsValidPrefix(prefix);
+            if (!digit.IsDigitFast())
+                return false;
         }
 
-        if ((uint)s.Length == 10u && s[2] == '-')
-        {
-            for (int i = 0; i < 10; i++)
-            {
-                if (i == 2)
-                    continue;
-
-                if (!s[i].IsDigitFast())
-                    return false;
-            }
-
-            int prefix = (s[0] - '0') * 10 + (s[1] - '0');
-            return IsValidPrefix(prefix);
-        }
-
-        return false;
+        return true;
     }
 
     private static bool IsValidPrefix(int prefix)
